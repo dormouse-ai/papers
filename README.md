@@ -29,6 +29,8 @@ the tape model scores zero, and comparisons where the proposed mechanism loses.
   plus its figure script.
 - `papers/architecture/`: the earlier 106M-parameter architecture paper, with source, PDF,
   bibliography and figures.
+- `RESEARCH.md`: the release overview of the four studies, with the short result for each and
+  the limits that apply to all of them.
 - `technologies.md`: the mechanism ledger. Each entry is marked measured, implemented or
   design, with the number that exists and the limitation that comes with it.
 - `figures/`: every figure as a PNG, named `<paper>-<name>.png` so the source paper is
