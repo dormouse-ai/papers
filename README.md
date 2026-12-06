@@ -11,6 +11,7 @@ the tape model scores zero, and comparisons where the proposed mechanism loses.
 | Paper | Question it answers | Headline number | Status |
 |---|---|---|---|
 | [Count to Three](papers/count-to-three/) | Does looping three shared blocks improve held-out loss with more passes, and does the loop beat a dense stack at equal FLOPs? | Held-out cross-entropy 5.2319 / 5.0165 / 4.8815 / 4.8424 at 1 / 2 / 4 / 8 passes; at equal FLOPs the loop reaches 1.507 BPB against 1.487 for the dense stack. | Published; contraction claim retracted |
+| `papers/scan/` | does a document longer than the window survive? | scan matches one pass on BPB (1.663 vs 1.647) and runs at 32 150 tok/s against 24 253; the carry moves the loss by +0.576 against +5.296 | measured |
 | [Tape](papers/tape/) | Can a one-layer controller with a 256-cell tape copy strings longer than its training lengths? | 100% exact copy at length 32 and 82.4% at length 64 after a 4-16 curriculum; reverse is 0% at every length. | Published; one seed |
 | [Delta Experts](papers/experts/) | Do per-token low-rank corrections add capacity without adding per-token compute? | Loss 6.126 against 6.290, a change of -0.164 for +4% bytes, at one seed. | Published; one seed |
 | [Ternary against FP4](papers/quant/) | At equal file size, do 2-bit ternary weights with more parameters beat 4-bit FP4 weights with fewer? | Dense ternary reaches 1.3423 BPB against 1.4648 for FP4 at equal file size. | Published; one configuration |
