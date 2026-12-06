@@ -50,6 +50,35 @@ The skip-free model improves by 4.1%, 6.7% and 7.4% relative to one pass. The re
 regresses after the second pass. The two forms are not step-matched; the within-model pass
 curve is the comparison, not the cross-form gap.
 
+## Twelve defects from five audit waves
+
+Five audit passes over the loop work found twelve defects. Ten were enablement defects: the
+code existed and the run did not use it.
+
+| wave | defect | what it invalidated |
+|---|---|---|
+| config | thirteen `ModelConfig` fields declared, never parsed | defaults ran for the loop form, per-pass loss, spectral cap, self-distillation, stopping, stagger, scan and Krylov step |
+| loop | `loop_form = "pure"` applied to pass 1 only | passes 2..K called the residual block; the skip-free label on the pass curve and equal-FLOPs arm is not established |
+| objective | per-pass losses summed, not averaged | the pass terms weighed six times the main objective; loss started at 96 and BPB was flat for 96M tokens |
+| loop | spectral cap 0.9 configured, never applied | the norm probe measured an uncapped map |
+| training | self-distillation configured, never trained | the mechanism is absent from every run that names it |
+| targets | stagger horizon, ramp and late weight unread | the stagger attempt trained a fixed next-token target |
+| inference | residual-norm, halting-head and agreement stops unread | no stopping measurement; the agreement threshold was not range-checked |
+| scan | scan skipped when `seq_len/passes` was not an integer | the "scan" arm read the same slice twelve times |
+| scan | halo 32 with chunk 64 rounded down to 0 | the scan ran without a halo while the configuration asked for one |
+| quantisation | block-0 four-bit switch zero in every configuration | the sensitivity recipe never reached a training run |
+
+The two measurement defects are the contraction probe and the BPB denominator. The lesson is
+the one sentence the paper keeps: a mechanism that is implemented and not enabled is
+indistinguishable from one that does not exist. The guards are a round-trip parser test,
+unknown-key refusal, `MissingReport` counters, and load-time refusal of scan combinations.
+
+## Figures
+
+`figures/make.py` generates both figures: `pass_curve.png` (cross-entropy at 1/2/4/8 passes
+with the residual comparison) and `equal_flops.png` (96 layers at 1.487 BPB against 12 layers
+x 8 passes at 1.507). The PNGs are committed, so the paper builds without Python.
+
 ## Cost of the alternative
 
 At equal FLOPs, stacking parameters beat looping: a 96-layer dense stack reached 1.487 BPB

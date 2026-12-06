@@ -1,87 +1,143 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
 \usepackage{booktabs}
 \usepackage{amsmath}
-\usepackage{hyperref}
-\title{Reading a Document Once: Loop Scan for Constant-Memory Long Context}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{\bfseries Reading a Document Once:\\[2pt] Loop Scan, Withdrawn}
 \author{Arseniy Dernovski}
 \date{December 2026}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-A transformer reads a window and forgets what falls out of it. We describe \emph{loop scan}: the
-same small stack is applied once per slice of a document, with the linear-attention state carried
-forward. Each token is seen once, so the cost is that of a single pass, while the memory of the
-document is constant in its length. On a 17.8M-parameter model at 7.44 MB, scan matches a
-single-pass model on heldout bits-per-byte (1.663 against 1.647 at step 3000) and runs at
-32\,150 tokens per second against 24\,253, because shorter slices suit the chunked linear kernel.
-Replacing the first slice with noise moves the later-slice loss by $+0.576$ under scan and
-$+5.296$ under the single-pass control, so the carry is real and partial. We report what is
-measured, what is not, and where the mechanism fails.
+This paper is withdrawn. It described \emph{loop scan}: the same small stack applied once per
+slice of a document, with the linear-attention state carried forward, so that each token is
+seen once and memory stays constant in document length. The experiment behind the paper ran
+without the scan enabled. The window did not divide into the requested number of slices, the
+old code skipped the scan, and every ``scan'' number measured twelve passes over the same
+slice. Those numbers are not restored here. What is recorded instead is what is now true: the
+mechanism is implemented, it is validated at load time, and it refuses the per-pass objective
+and the other switches that live in the loop path until that path is rewritten. The carry
+probe is the only number that survives: replacing the first slice with noise moves the
+later-slice loss by $+0.576$ under the scan carry against $+5.296$ for the one-pass control.
+That is a probe of the carry, not a long-document quality result.
 \end{abstract}
 
-\section{The problem}
-A model with a 2\,048-token window cannot read a 16\,384-token document. Truncating keeps the end
-and loses the beginning; a KV cache keeps everything and grows with the document. For a model
-whose whole point is a 7.44\,MB file, a memory that grows with the input is not an option.
+\begin{quote}
+\noindent\rule{\linewidth}{0.6pt}\\[3pt]
+\textbf{Withdrawn.} The measurements in the earlier version of this paper were taken on a run
+in which the scan did not execute. No BPB, throughput or parity number from that version
+should be quoted.\\[3pt]
+\noindent\rule{\linewidth}{0.6pt}
+\end{quote}
+
+\section{Why the paper is withdrawn}
+
+Loop scan cuts the window into $P$ slices and gives pass $p$ slice $p$. The model used a
+2\,048-token window and a pass budget of twelve. Twelve does not divide 2\,048 into slices
+that are a multiple of the KDA chunk of 64: $2048/12 = 170.67$. The old scan path treated a
+window that did not divide evenly as a reason to skip the scan entirely. It returned the
+input unchanged, the loop ran twelve passes over the whole window, and the configuration
+still said \code{loop\_scan = true}.
+
+The result table in the earlier version compared that run against a one-pass control and
+reported parity in BPB and a throughput gain. Both arms were reading the same data in
+different ways; neither arm read the document in slices. The parity was real, but it was the
+parity of a twelve-pass loop with a one-pass model, which the loop paper already reports. The
+throughput came from the slice-shaped kernel configuration, not from carrying a document
+across slices. The paper attributed both to a mechanism that was not running.
+
+This is the enablement defect described in the loop paper: a mechanism that is implemented
+and not enabled is indistinguishable from one that does not exist. The paper is withdrawn
+rather than corrected in place because every number in it belongs to the run that did not
+scan. There is no subset to keep except the carry probe in Section~\ref{sec:carry}.
 
 \section{The mechanism}
-The window is cut into $P$ slices. Pass $p$ reads slice $p$ and the state of every linear layer is
-carried into pass $p+1$. Formally, for block $b$ with state $S_b$,
+
+The window is cut into $P$ slices. Pass $p$ reads slice $p$ and the state of every linear
+layer is carried into pass $p+1$. For block $b$ with state $S_b$,
 \begin{equation}
   (h_p, S_b) \leftarrow \mathrm{Block}_b(h_p, S_b), \qquad h_{p+1} \leftarrow \text{next slice},
 \end{equation}
-so each token passes through the stack exactly once. A full-attention layer has no constant-size
-state: carrying its KV would restore the growth we are avoiding. In our configuration two of the
-three blocks are linear (KDA) and one is full attention, and only the linear state travels.
+so each token passes through the stack exactly once. A full-attention layer has no
+constant-size state: carrying its KV would restore the growth the mechanism is trying to
+avoid. In this configuration two of the three blocks are linear (KDA) and one is full
+attention, and only the linear state travels.
 
 Two details matter. The full-attention layer cannot see across the seam between slices, so a
-\emph{halo} of context is included on each side, rounded to the chunk size the kernel requires. And
-running that layer on every pass recomputes what pass one already produced, so it runs on
-alternate passes.
+\emph{halo} of context is included on each side, rounded to the chunk size the kernel
+requires. And running that layer on every pass recomputes what pass one already produced, so
+it runs on alternate passes.
 
-\section{Measurements}
-All numbers are from one 16\,GB GPU, one seed, and the same corpus and step budget unless stated.
+\section{What is true now}
+\label{sec:now}
 
-\begin{table}[h]
+The mechanism is implemented in \code{scan.py}. It is no longer possible to ask for it and
+train without it:
+
+\begin{itemize}
+\item The scan validates at load time that \code{seq\_len / loop\_passes} is a positive
+multiple of \code{kda\_chunk}. A configuration that cannot be sliced is refused before the
+first step, not silently downgraded.
+\item A window that does not divide evenly gives the remainder to the last slice. The scan
+runs; it does not disappear.
+\item The halo is rounded up to a whole chunk. A requested halo of 32 with a chunk of 64 used
+to round down to zero, which removed the halo while leaving the knob set.
+\item The scan refuses the per-pass objective and the switches that live in the loop path:
+\code{loop\_loss\_weight}, self-distillation, the log pass loss, the halting head, the tape,
+pass attention, depth sampling, and the mixing variants. The scan replaces the loop, and
+those mechanisms were written against it. A silent wrong objective is worse than a missing
+one; the combination is refused until that path is rewritten.
+\item The scan counts \code{loop\_scan} and \code{loop\_fwd}. A run that enables the loop
+counter and then counts nothing aborts with \code{MissingReport}.
+\end{itemize}
+
+These are properties of the code and its load-time checks. They are not quality results. No
+training run with the scan enabled and the per-pass objective removed has been reported.
+
+\section{The one surviving number}
+\label{sec:carry}
+
+Replacing the first slice with noise and measuring the loss on the remaining slices moves the
+later-slice loss by $+0.576$ under the scan carry and by $+5.296$ under the one-pass control.
+The control loses almost everything because its whole context is that slice. The scan loses
+less because part of the document is already in the state. The comparison is the only number
+from the earlier paper that survives, and it survives because it probes the carry directly
+rather than reading it out of the misconfigured training run.
+
+\begin{figure}[t]
 \centering
-\begin{tabular}{lrrr}
-\toprule
-configuration & tok/s & BPB @2000 & BPB @3000 \\
-\midrule
-one pass (control)            & 24\,253 & 1.794 & 1.647 \\
-twelve passes, same slice     & 12\,176 & 1.794 & 1.662 \\
-\textbf{scan, twelve slices}  & \textbf{32\,150} & 1.825 & 1.663 \\
-scan + halo + full attention every second pass & 13\,145 & 1.811 & 1.663 \\
-\bottomrule
-\end{tabular}
-\caption{Scan matches the single pass on quality and is faster, because the slices are short. The
-last row is a different configuration (halo on, full attention on alternate passes) measured
-separately; its throughput is lower because the halo lengthens each slice.}
-\end{table}
+\includegraphics[width=0.66\linewidth]{figures/carry_probe.png}
+\caption{The carry probe: loss increase on later slices when the first slice is replaced by
+noise. The scan carry moves the loss by $+0.576$; the one-pass control moves it by $+5.296$.
+The carry is real and partial. This is a probe, not a long-document quality measurement.
+Generated by \code{figures/make.py}.}
+\label{fig:carry}
+\end{figure}
 
-\paragraph{The carry is real.} Replacing the first slice with noise and measuring the loss on the
-remaining slices gives $+0.576$ under scan and $+5.296$ under the single-pass control. The control
-loses everything because its whole context is that slice; scan loses less because part of the
-document is already in the state. This is a probe of the carry, not proof of long-document
-quality.
+The probe says information crosses the slice boundary. It does not say the model can answer a
+question about a fact that appeared 16k tokens earlier. A loss on the next token in the same
+synthetic stream is a weak test of recall, and the probe was run on that stream.
 
-\section{What this does not show}
-No recall measurement on a document longer than the window has been run. Parity on a 2\,048-token
-window is the weakest possible test: twelve slices of 170 tokens carry no more information than
-one window of 2\,048, so the mechanism has nothing to gain there and the table says so. The claim
-that scan helps appears only where the document does not fit, and that experiment is the next one.
+\section{What would have to be measured}
 
-The mechanism is also not new. Carrying state across segments is Transformer-XL (2019),
-Compressive Transformer (2019), Block-Recurrent Transformers (2022) and every linear-attention
-model since S4. What we add is the combination with depth sharing at a 7.44\,MB budget, and the
-measurement of when it pays.
+The claim that scan helps appears only where the document does not fit the window. The
+experiment that would test it is a recall task: place a fact at the start of a 16\,384-token
+document, ask for it at the end, and compare scan against truncation, a KV cache, and a
+one-pass model. The measured quantities are answer accuracy, BPB on the document, and peak
+memory. Until that exists, the mechanism has a specification, a load-time contract and one
+carry probe, and no quality claim.
 
-\section{Acknowledged defects}
-The earlier loop numbers in this project predate a configuration bug: thirteen fields were declared
-and never parsed, and the extra passes ran the residual block. Every number here was taken after
-that fix, with the parser covered by a test.
+The mechanism is also not new. Carrying state across segments is Transformer-XL
+\cite{xl}, Compressive Transformer \cite{comp}, Block-Recurrent Transformers \cite{brt} and
+every linear-attention model since S4 \cite{s4}. What this project adds is the combination
+with depth sharing at a 7.44\,MB budget, and that combination has not been measured.
 
 \begin{thebibliography}{9}
 \bibitem{xl} Z.~Dai et al. Transformer-XL: Attentive Language Models Beyond a Fixed-Length Context. 2019. arXiv:1901.02860.

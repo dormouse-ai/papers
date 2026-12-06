@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-PAPERS := papers/count-to-three papers/tape papers/experts papers/quant papers/scan papers/architecture
+PAPERS := papers/count-to-three papers/scan papers/sensitivity papers/tape papers/experts papers/quant papers/architecture
 TEXFLAGS := -interaction=nonstopmode -halt-on-error
 
 .PHONY: all clean
