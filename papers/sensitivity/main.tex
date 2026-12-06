@@ -1,0 +1,68 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\title{Where the Damage Lives: Quantisation Sensitivity Is Concentrated}
+\author{Arseniy Dernovski}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Uniform low-bit quantisation assumes every weight costs the same quality per bit. On a
+17.8M-parameter model trained with ternary weights, we measure the opposite: quantising the first
+of three blocks alone accounts for 48\% of the total cross-entropy damage, and the most sensitive
+fifth of the weights carries 74\% of it, while half the model can be quantised with no measurable
+change at all. The consequence is a cheap recipe: keep the sensitive part at four bits and let the
+rest stay ternary, which costs about 2.5\,MB on a 7.44\,MB file. We give the measurement, the
+allocation rule it implies, and the configuration that applies it.
+\end{abstract}
+
+\section{The measurement}
+The model is three shared blocks at $d=768$ with 12 loop passes, a factored table at rank 128 and
+ternary weights trained from scratch. To locate the damage we quantise one block at a time to two
+bits, restore it, and record the change in heldout cross-entropy against the unquantised model.
+The blocks are not equal: the first block moves the loss far more than the other two combined.
+
+A second measurement, on weights rather than blocks, sorts individual tensors by their damage and
+asks how much of the total the worst fraction explains: the top fifth explains 74\%, and half the
+model is below $+0.03$ nats.
+
+\section{Why this is the expected shape}
+A quantisation error at layer $i$ reaches the output multiplied by the gain of everything after
+it. If $\delta_i^2 \propto 2^{-2b_i}$ is the per-weight error and $A_i$ the amplification from
+layer $i$ to the loss, the total is $\sum_i A_i\,\delta_i^2$. Minimising that under a bit budget
+gives
+\begin{equation}
+  b_i = \tfrac{1}{2}\log_2\!\left(\frac{A_i}{\lambda}\right),
+\end{equation}
+so bits grow \emph{logarithmically} with amplification. A layer that is ten times more
+consequential deserves one more bit, not ten times the precision. That is why a small part of the
+model dominates, and why uniform allocation is the wrong default.
+
+\section{The recipe}
+Three blocks, twelve passes, ternary weights, and the first block at four bits. The file grows from
+7.44\,MB to about 9.9\,MB, which is 2.5\,MB for the 48\% of the damage that lives in one block.
+
+\section{What is measured and what is not}
+The sensitivity map and the 48\%/74\% split are measured on this model and this corpus. The
+allocation rule is arithmetic, not a measurement. The mixed-precision configuration builds and
+runs (block 0 is constructed at four bits while blocks 1 and 2 stay ternary), but the
+quality comparison against uniform ternary is still running, so no improvement is claimed here.
+What can be claimed is the direction: if a fifth of the weights carries three quarters of the
+damage, uniform bits are spending most of the file on weights that do not need them.
+
+\section{A defect worth recording}
+The mixed-precision switch existed in the code and was set to zero in every configuration, so the
+measurement that motivated it was never applied to a training run. A mechanism that is implemented
+and not enabled is indistinguishable from one that does not exist, and this project has now made
+that mistake twice.
+
+\begin{thebibliography}{9}
+\bibitem{bitnet} S.~Ma et al. The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits. 2024. arXiv:2402.17764.
+\bibitem{pareto} E.~Park et al. ParetoQ: A Family of Pareto-Optimal Quantisation Schemes. 2025. arXiv:2502.02631.
+\bibitem{gptq} E.~Frantar et al. GPTQ: Accurate Post-Training Quantisation for Generative Pre-trained Transformers. 2022. arXiv:2210.17323.
+\bibitem{awq} J.~Lin et al. AWQ: Activation-aware Weight Quantisation. 2023. arXiv:2306.00978.
+\end{thebibliography}
+\end{document}
