@@ -1,0 +1,98 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\bf A One-Layer Tape Machine\\[2pt]
+\large Generalises to Four Times Its Training Length}
+
+\author{Arseniy Dernovski}
+\date{5 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A transformer with fixed depth and a fixed window cannot copy a string longer than its
+window, at any parameter count: the computation is bounded by construction. A tape removes
+that bound, but neural tape machines have a reputation for training slowly and generalising
+poorly. We report a small, controlled exception. A single GRU controller with a 256-cell
+tape, about 51k parameters in total, trained on a curriculum of copy lengths between four
+and sixteen, reaches 100\% exact match at lengths 8, 16 and 32 and 82.4\% at length 64. The
+same model trained on length 8 alone reaches 100\%, 39.5\% and 0\%. The curriculum, not the
+architecture, moves the horizon from two times the training length to four. The same
+protocol on reversal gives 0\% at every length, so the result is task-specific: what
+generalised is a scan-and-emit loop, not reasoning on a tape.
+\end{abstract}
+
+\section{Setup}
+
+The controller is one GRU cell of width 64; the memory is a tape of 256 cells of the same
+width; one read head (soft attention over cells) and one write head (erase and add). The task
+is to reproduce a random string of length $n$ drawn from an alphabet of size 8 after a
+separator token. Evaluation is greedy and exact-match: every position must be right.
+
+Training minimises cross-entropy over the emitted sequence for 6000 steps with Adam at
+$3\times10^{-3}$. Two schedules: a fixed length of 8, and a curriculum that samples the
+length uniformly from 4 to 16 every batch.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/length_generalisation.png}
+\caption{Exact match against copy length, with and without the curriculum.}
+\end{figure}
+
+\section{Results}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+training & length 8 & 16 & 32 & 64 \\
+\midrule
+length 8 only & 100\% & 39.5\% & 0\% & -- \\
+curriculum 4--16 & 100\% & 100\% & \textbf{100\%} & \textbf{82.4\%} \\
+\bottomrule
+\end{tabular}
+\caption{Exact match on copy, greedy. The curriculum extends the horizon from $2\times$ to
+$4\times$ the largest training length.}
+\end{table}
+
+The curriculum result at 32 is exact, not near-exact. At 64, four times the largest training
+length, more than four of five strings are reproduced perfectly.
+
+\section{A negative result under the same curriculum}
+
+Reversing the same strings requires the controller to find the separator, then walk the tape
+backwards, a direction switch the copy task never demands. Under the same curriculum, exact
+match is \textbf{0\% at every length}. The mechanism did not learn to reverse at
+all, which bounds the claim: the generalisation above belongs to a scan-and-emit procedure,
+not to the tape as a general purpose computer.
+
+\section{Why it matters}
+
+No amount of depth fixes copying beyond the window: the model would need a number of
+sequential steps that grows with the string. The tape supplies those steps without supplying
+parameters, which is the same trade the loop makes for depth: computation bought with time
+rather than with weights.
+
+\section{Limitations}
+
+One task that generalises, one seed, one model size. The controller is a GRU rather than a
+block from a transformer stack, so nothing here says a tape helps language modelling. The
+four-times horizon is a data point, not a law; whether the curve keeps climbing with a wider
+curriculum is the next experiment.
+
+\section{Reproduction}
+
+\texttt{python src/turing.py --train 16 --test 8 16 32 64 --steps 6000 --curriculum}.
+
+\end{document}

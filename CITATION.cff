@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use these papers, cite this collection and the individual paper."
+title: "Dormouse research papers"
+abstract: "Papers and reports from Dormouse on depth sharing, tape memory, delta experts, ternary quantization, and single-GPU architecture, including negative results and retractions."
+authors:
+  - family-names: Dernovski
+    given-names: Arseniy
+date-released: 2026-12-06
+license: Apache-2.0
+repository-code: "https://github.com/dormouse-ai/papers"
+type: software
+version: 1.0.0

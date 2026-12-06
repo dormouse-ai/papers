@@ -1,0 +1,102 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\R}{\mathbb{R}}
+
+\title{\bf Delta Experts\\[2pt]\large Capacity Paid in Bytes, Not in FLOPs}
+\author{Arseniy Dernovski}
+\date{5 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A mixture of experts multiplies capacity by copying whole blocks, which multiplies bytes and,
+when several experts are active, compute. A \emph{delta} expert is a low-rank correction to a
+shared base, selected per token, so capacity grows while the per-token cost stays flat. On a
+three-block looped model with twelve passes, in one seed at 1200 steps, 32 rank-32 experts
+grow the model from 18.3M to 19.1M parameters and measure $-0.164$ cross-entropy for $+4\%$
+bytes at unchanged compute. The mechanism
+does not buy speed, does not shrink the file and cannot add knowledge; it buys routing, which
+keeps different data out of the same weights. We also report the bug that produced a wrong
+first result: the config key was never parsed, so the ``sparse'' arm ran dense.
+\end{abstract}
+
+\section{Design}
+
+One shared stack. A router maps the hidden state to $N$ logits; the top expert supplies
+\begin{equation}
+  h' = h + U_r V_r h, \qquad r = \arg\max \; \mathrm{router}(h),
+\end{equation}
+with $U_r, V_r \in \R^{d \times r}$ and $r = 32$.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/experts.png}
+\caption{Loss against file size: 32 delta experts buy 0.164 loss for 4\% more bytes.}
+\end{figure}
+
+\section{Measured}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+model & parameters & file at 2 bits & loss at 1200 steps \\
+\midrule
+three blocks, twelve passes & 18.3M & 4.6 MB & 6.290 \\
+$+$ 32 delta experts & 19.1M & 4.8 MB & \textbf{6.126} \\
+\bottomrule
+\end{tabular}
+\caption{One seed, equal compute, equal data. The improvement is 2.6\% relative.}
+\end{table}
+
+\section{Scaling the ratio}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+capacity ratio & total parameters at 100M active & file at 2 bits & compute \\
+\midrule
+$1\times$ (dense) & 100M & 25 MB & 100M \\
+$4\times$ & 400M & 100 MB & 100M \\
+$\mathbf{10\times}$ & \textbf{1B} & \textbf{250 MB} & \textbf{100M} \\
+$30\times$ & 3B & 750 MB & 100M \\
+\bottomrule
+\end{tabular}
+\caption{Capacity per active parameter. Arithmetic from the parameter count, not a
+measurement.}
+\end{table}
+
+\section{What it does not do}
+
+The router adds 0.11 MFLOP per token and the delta 2.2, against 636 for a 106M base: 0.4\%.
+Sparsity is not a speed lever. Every expert must be resident at inference, so the file grows
+by the ratio. An expert specialises what the model has already seen; it cannot supply facts
+that were never in the data.
+
+\section{The wrong result we published to ourselves first}
+
+The first run of this arm reported a smaller improvement and was in fact \emph{dense}: the
+config key was absent from the parser, so the experts were never constructed, and the
+difference we saw was a different seed. The fix is a regression test that reads a shipped
+config and asserts the expert count. A key that is not parsed is a feature that silently does
+nothing, and nothing in a loss curve reveals it.
+
+\section{Limitations}
+
+1200 steps measures convergence speed as much as final quality; a 10k-step comparison is
+running and may shrink the gap. One seed. The ratio table is arithmetic from the parameter
+count, not a measurement.
+
+\end{document}

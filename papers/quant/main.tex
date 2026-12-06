@@ -1,0 +1,107 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\bf Two Bits with More Weights\\[2pt]
+\large Ternary against FP4 at Equal File Size}
+\author{Arseniy Dernovski}
+\date{5 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The usual comparison between low-bit formats is at equal \emph{parameter count}, where four
+bits beat two comfortably. The product constraint is different: a fixed file size. At 32 MB the ternary arm holds
+106.5M parameters where the FP4 arm holds 70.0M. Training both from scratch on the same
+data for the same number of steps, the ternary arm reaches a
+held-out BPB of 1.3423 against 1.4648 for the FP4 arm, a gap that narrows from 0.204 at
+2599 steps to 0.122 at 5999. Per weight FP4 is 13 dB more accurate; the parameter count
+outweighs that gap at this scale. We record the confound that the FP4 arm also used 4-bit
+activations.
+\end{abstract}
+
+\section{Protocol}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & ternary & FP4 \\
+\midrule
+weights & ternary, straight-through & E2M1, group-32 scale \\
+FFN & dense & low-rank 256 \\
+parameters & 106.5M & 70.0M \\
+file & 32.3 MB & 32.1 MB \\
+context, batch & 8192, 1 & 8192, 1 \\
+\bottomrule
+\end{tabular}
+\caption{The two arms, matched on file size to within 1\%.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/ternary_vs_fp4.png}
+\caption{Held-out BPB against steps at equal file size.}
+\end{figure}
+
+\section{Result}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+steps & ternary & FP4 & gap \\
+\midrule
+2599 & 1.7689 & 1.9728 & 0.2039 \\
+5199 & 1.4702 & 1.6013 & 0.1311 \\
+5999 & \textbf{1.3423} & 1.4648 & 0.1225 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out BPB at equal tokens. The gap narrows as both arms train.}
+\end{table}
+
+\section{Per-weight accuracy, for contrast}
+
+Signal-to-quantisation-noise on live weights:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+format & SQNR \\
+\midrule
+ternary, BitNet threshold & 5.03 dB \\
+ternary, MSE-optimal threshold & 6.45 dB \\
+ternary, Lloyd-optimal & 6.53 dB \\
+INT4, per-row & 18.32 dB \\
+FP4 E2M1, group 32 & 19.90 dB \\
+FP8 E4M3 & 31.50 dB \\
+\bottomrule
+\end{tabular}
+\caption{Per weight, four bits are far better than two. The equal-file result says count beats
+precision at 100M parameters.}
+\end{table}
+
+\section{Confound and scope}
+
+The FP4 arm also ran 4-bit activations with Hadamard rotation, which the ternary arm did not.
+A follow-up without activation quantisation (\texttt{hbit\_bits=0}) would separate weight
+precision from activation quantisation; until it runs, the claim is about this configuration,
+not about FP4 in general.The result is also a statement about 32 MB and about 100M parameters; at a larger scale
+per-weight precision is expected to matter more.
+
+\section{Reproduction}
+
+\texttt{configs/train\_tsct\_dense.toml} and \texttt{configs/train\_fp4\_rank256.toml} in the
+training repository (not part of this release), 6000 steps each.
+
+\end{document}
