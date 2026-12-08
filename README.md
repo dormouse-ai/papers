@@ -63,11 +63,11 @@ Sources: `CODED-FACTS-CORRECTION.md`, `FACTS-IN-WEIGHTS.md`, `FACTS-VS-NGRAM.md`
 ### Context
 
 KDA state is 2 MB at any length, including 4M tokens. The 4M dense KV is 3.6 GB, so the state
-is 1,800x smaller. Memory is not retrieval: 2 MB of state compresses 256k tokens 1,800x, but it
-carries gist, not retrieval. Exact needle extraction measures 0/20 at 256k, and 47.5% (19/40)
-when the fact sits inside the window. Measured after we found our own harness was echoing the
-answer: the old harness fed the answer token as input and read logits at its own position, so
-deleting the fact left the logits identical (20.19 vs 20.19, 13.17 vs 13.17).
+is 1,800x smaller. That ratio is memory, not retrieval: the state carries gist, not retrieval.
+Exact needle extraction measures 0/20 at 256k, and 47.5% (19/40) when the fact sits inside the
+window. Measured after we found our own harness was echoing the answer: the old harness fed the
+answer token as input and read logits at its own position, so deleting the fact left the logits
+identical (20.19 vs 20.19, 13.17 vs 13.17).
 
 **Limit.** The 4M state is a fixed-size projection, not a measured NIAH run. Retrieval at 4M is
 unproven. Training is at 2,048 tokens, so 4M is an inference capability. At 4M the scan is 4,096
