@@ -62,13 +62,17 @@ Sources: `CODED-FACTS-CORRECTION.md`, `FACTS-IN-WEIGHTS.md`, `FACTS-VS-NGRAM.md`
 
 ### Context
 
-KDA state is 2 MB at any length, including 4M tokens. Dense KV at 256k is 3.6 GB, a 1,750x
-difference. NIAH is 6/8 at 256k, so two needles are lost; that is the honest number.
+KDA state is 2 MB at any length, including 4M tokens. The 4M dense KV is 3.6 GB, so the state
+is 1,800x smaller. Memory is not retrieval: 2 MB of state compresses 256k tokens 1,800x, but it
+carries gist, not retrieval. Exact needle extraction measures 0/20 at 256k, and 47.5% (19/40)
+when the fact sits inside the window. Measured after we found our own harness was echoing the
+answer: the old harness fed the answer token as input and read logits at its own position, so
+deleting the fact left the logits identical (20.19 vs 20.19, 13.17 vs 13.17).
 
 **Limit.** The 4M state is a fixed-size projection, not a measured NIAH run. Retrieval at 4M is
 unproven. Training is at 2,048 tokens, so 4M is an inference capability. At 4M the scan is 4,096
 sequential block applications, about 410 ms per document. Sources: `CONTEXT-4M.md`,
-`REVOLUTION-ASSESSMENT.md`, `FOUR-MILLION.md`.
+`REVOLUTION-ASSESSMENT.md`, `FOUR-MILLION.md`, `NIAH-INVALID.md`.
 
 ### Ternary density
 
@@ -109,6 +113,15 @@ passes over the same slice. No BPB, throughput or parity number from it should b
 carry probe is the only number that survives: replacing the first slice with noise moves the
 later-slice loss by +0.576 under the carry against +5.296 for the one-pass control. That is a
 probe of the carry, not a long-document result.
+
+**NIAH 6/8 at 256k.** The old harness fed the answer token as input and read logits at that
+token's own position. With the fact deleted the logits are identical (20.19 vs 20.19, 13.17 vs
+13.17), so the fact contributed zero. Under the corrected protocol, `[filler, fact, question]`
+scored at the next token with one needle, the result is 0/20 at 256k and 0/40 at 2k and 32k. A
+local control with the fact inside the query window reaches 19/40 (47.5%), which proves the
+readout is learnable and the failure is in the compressed state path. Three thousand steps of
+cross-seam training plateaued at loss 5.95 with 0/40 exact everywhere. The compression and the
+1,800x memory ratio stand; the retrieval claim does not.
 
 **BPB denominator.** An earlier denominator assumed 4.23 bytes per token; the corpus measures
 3.64. Every BPB computed with the old denominator is 14% low. A comparison between two arms that
