@@ -7,13 +7,13 @@ exists; **withdrawn** means the paper reported a mechanism that was not running.
 
 | study | question | result | status |
 |---|---|---|---|
-| [Count to Three](papers/count-to-three/) | does shared depth help, and does it beat stacked depth at equal FLOPs? | CE 5.2319 -> 4.8424 from 1 to 8 passes; 1.487 BPB for 96 layers against 1.507 for 12 x 8 | measured, one seed; contraction retracted |
-| [Scan](papers/scan/) | does a document longer than the window survive a pass-per-slice scan? | carry probe +0.576 against +5.296; no quality number | withdrawn |
-| [Sensitivity](papers/sensitivity/) | where does quantisation damage live? | block 0: 22% of parameters, 48% of damage; top fifth: 74%; fixed cost 0.18 MB | measured map; mixed run pre-fix |
-| [Tape](papers/tape/) | can a tape copy beyond the training length? | 100% at 32, 82.4% at 64; 0% reverse | measured, one seed |
-| [Delta Experts](papers/experts/) | does routing low-rank corrections buy capacity per byte? | loss 6.126 against 6.290, -0.164 for +4% bytes | measured, one seed |
-| [Ternary against FP4](papers/quant/) | at equal file size, more 2-bit weights or fewer 4-bit weights? | 1.3423 against 1.4648 BPB | measured, one configuration |
-| [Think Twice](papers/architecture/) | what fits and runs on one 16 GB GPU? | 18,805 tok/s eager, 21,948 graph; BPB 1.429; MMLU 17% | archived systems report |
+| [Count to Three](count-to-three/) | does shared depth help, and does it beat stacked depth at equal FLOPs? | CE 5.2319 -> 4.8424 from 1 to 8 passes; 1.487 BPB for 96 layers against 1.507 for 12 x 8 | measured, one seed; contraction retracted |
+| [Scan](scan/) | does a document longer than the window survive a pass-per-slice scan? | carry probe +0.576 against +5.296; no quality number | withdrawn |
+| [Sensitivity](../papers/sensitivity/) | where does quantisation damage live? | block 0: 22% of parameters, 48% of damage; top fifth: 74%; fixed cost 0.18 MB | measured map; mixed run pre-fix |
+| [Tape](tape/) | can a tape copy beyond the training length? | 100% at 32, 82.4% at 64; 0% reverse | measured, one seed |
+| [Delta Experts](experts/) | does routing low-rank corrections buy capacity per byte? | loss 6.126 against 6.290, -0.164 for +4% bytes | measured, one seed |
+| [Ternary against FP4](../papers/quant/) | at equal file size, more 2-bit weights or fewer 4-bit weights? | 1.3423 against 1.4648 BPB | measured, one configuration |
+| [Think Twice](architecture/) | what fits and runs on one 16 GB GPU? | 18,805 tok/s eager, 21,948 graph; BPB 1.429; MMLU 17% | archived systems report |
 
 ## Count to Three: depth sharing
 

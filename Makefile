@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-PAPERS := papers/count-to-three papers/scan papers/sensitivity papers/tape papers/experts papers/quant papers/architecture
+PAPERS := papers/sensitivity papers/quant archive/count-to-three archive/scan archive/tape archive/experts archive/architecture
 TEXFLAGS := -interaction=nonstopmode -halt-on-error
 
 .PHONY: all clean
@@ -18,3 +18,4 @@ all:
 
 clean:
 	rm -f papers/*/*.aux papers/*/*.log papers/*/*.out papers/*/*.synctex.gz
+	rm -f archive/*/*.aux archive/*/*.log archive/*/*.out archive/*/*.synctex.gz
